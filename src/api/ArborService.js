@@ -31,6 +31,81 @@ function toIsoDateOrNull(value) {
   return parsed.toISOString();
 }
 
+function toIsoFromDateAndTime(dateText, timeText) {
+  if (!dateText || !timeText) return null;
+  const normalizedTime = timeText.length === 4 ? `0${timeText}` : timeText;
+  const candidate = new Date(`${dateText} ${normalizedTime}`);
+  if (Number.isNaN(candidate.getTime())) return null;
+  return candidate.toISOString();
+}
+
+function getCalendarValue(response) {
+  if (!response) return null;
+  if (Array.isArray(response.items) && response.items[0]?.fields?.response?.value) return response.items[0].fields.response.value;
+  if (response?.fields?.response?.value) return response.fields.response.value;
+  if (response?.value) return response.value;
+  if (response?.content) return response.content;
+  return null;
+}
+
+function parseCalendarPages(value) {
+  const pages = Array.isArray(value?.pages) ? value.pages : [];
+  const events = [];
+
+  pages.forEach((page) => {
+    const html = page?.html || page?.content || "";
+    if (!html || typeof DOMParser === "undefined") return;
+
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const eventEls = Array.from(doc.querySelectorAll(".mis-cal-event"));
+
+    eventEls.forEach((el) => {
+      const title =
+        el.querySelector("b.title")?.textContent?.trim() ||
+        el.querySelector(".title")?.textContent?.trim() ||
+        null;
+      if (!title) return;
+
+      const timeText =
+        el.querySelector(".mis-cal-event-time span")?.textContent?.trim() ||
+        el.querySelector(".mis-cal-event-time")?.textContent?.trim() ||
+        null;
+
+      const timeMatch = timeText?.match(/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/);
+      const startTime = timeMatch?.[1] || null;
+      const endTime = timeMatch?.[2] || null;
+
+      const td = el.closest("td,th");
+      const table = el.closest("table");
+
+      let dateText = td?.getAttribute("data-date") || td?.getAttribute("data-datetime") || null;
+      if (!dateText && td && table) {
+        const row = td.parentElement;
+        const cols = row ? Array.from(row.children).filter((c) => c.tagName === "TD" || c.tagName === "TH") : [];
+        const tdIndex = cols.indexOf(td);
+        const headerRow = table.querySelector("thead tr");
+        const headerCells = headerRow ? Array.from(headerRow.children).filter((c) => c.tagName === "TD" || c.tagName === "TH") : [];
+        const headerCell = tdIndex >= 0 ? headerCells[tdIndex] : null;
+        dateText = headerCell?.getAttribute("data-date") || headerCell?.getAttribute("data-datetime") || null;
+      }
+
+      const start = toIsoFromDateAndTime(dateText, startTime) || toIsoDateOrNull(dateText);
+      const end = toIsoFromDateAndTime(dateText, endTime) || null;
+
+      events.push({
+        id: String(el.getAttribute("data-eventid") || el.getAttribute("ajax-link") || `${title}-${start || "no-start"}`),
+        title,
+        start,
+        end,
+        location: null,
+        rawType: "calendar"
+      });
+    });
+  });
+
+  return events;
+}
+
 function findLikelyEvents(node, events = []) {
   if (Array.isArray(node)) {
     node.forEach((entry) => findLikelyEvents(entry, events));
@@ -279,8 +354,11 @@ export default class ArborService {
       throw new Error("Calendar fetch failed.");
     }
 
+    const calendarValue = getCalendarValue(response);
+    const parsedEvents = parseCalendarPages(calendarValue);
+
     const unique = new Map();
-    findLikelyEvents(response).forEach((event) => {
+    parsedEvents.forEach((event) => {
       const key = `${event.id}-${event.start || ""}-${event.title}`;
       if (!unique.has(key)) unique.set(key, event);
     });
@@ -295,7 +373,8 @@ export default class ArborService {
     if (!Array.isArray(homeworkContainer)) return [];
 
     const overdueSection = homeworkContainer[1];
-    const sections = [overdueSection].filter(Boolean);
+    const dueSection = homeworkContainer[2];
+    const sections = [overdueSection, dueSection].filter(Boolean);
 
     const assignments = [];
 
