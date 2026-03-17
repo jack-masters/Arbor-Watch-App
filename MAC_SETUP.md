@@ -18,10 +18,10 @@ These files are generated from the Capacitor config and source code, so they're 
 ## 2. Open in Xcode
 
 ```bash
-open ios/App/App.xcworkspace
+open ios/App/App.xcodeproj
 ```
 
-**Important:** Open the `.xcworkspace` file, not the `.xcodeproj`
+Xcode will automatically resolve Swift Package Manager dependencies (Capacitor, capacitor-watch).
 
 ## 3. Build and Run
 
@@ -38,7 +38,10 @@ The project includes a Watch target for the paired Apple Watch. After building t
 
 ## Troubleshooting
 
-- **"CapApp-SPM not found"**: Run `npm install` first if you haven't already
+- **"CapApp-SPM not found"** or **SPM errors**: Make sure the capacitor-watch package is fetched by Swift Package Manager. If stuck, try:
+  - `Cmd+Shift+K` to clean build folder
+  - Product → Update Package Dependencies (if available)
+  - Close Xcode and reopen the project
 - **"Missing public folder"**: Run `npm run sync:ios` to manually re-sync Capacitor assets
 - **"Build failed"**: Clean build folder (Cmd+Shift+K) and try again
 
