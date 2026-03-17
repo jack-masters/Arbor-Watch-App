@@ -97,6 +97,30 @@ body {
   opacity: 0.6;
 }
 
+.action-panel {
+  padding-bottom: 10px;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.button-row {
+  display: flex;
+  gap: 8px;
+}
+
+.button-secondary {
+  background: #2f6f9a;
+}
+
+.button-danger {
+  background: #b4231e;
+}
+
 .item-list {
   list-style: none;
   padding: 0;

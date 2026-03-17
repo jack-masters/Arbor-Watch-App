@@ -416,6 +416,54 @@ export default class ArborService {
     return assignments;
   }
 
+  async refreshWithAuth(auth) {
+    if (!auth?.schoolUrl || !auth?.sessionId || !auth?.jwtToken || !auth?.userId) {
+      throw new Error("Saved login is incomplete. Please login again.");
+    }
+
+    this.contextSchool = auth.contextSchool || this.contextSchool || auth.schoolUrl;
+    this.debug("Refreshing with saved auth", {
+      schoolUrl: auth.schoolUrl,
+      userId: auth.userId,
+      contextSchool: this.contextSchool
+    });
+
+    const today = new Date();
+    const end = new Date(today);
+    end.setDate(end.getDate() + 14);
+
+    const startDate = today.toISOString().slice(0, 10);
+    const endDate = end.toISOString().slice(0, 10);
+
+    const [calendar, assignments] = await Promise.all([
+      this.fetchCalendar({
+        schoolUrl: auth.schoolUrl,
+        userId: auth.userId,
+        sessionId: auth.sessionId,
+        startDate,
+        endDate
+      }),
+      this.fetchAssignments({
+        schoolUrl: auth.schoolUrl,
+        jwtToken: auth.jwtToken,
+        sessionId: auth.sessionId
+      })
+    ]);
+
+    return {
+      auth: {
+        ...auth,
+        contextSchool: this.contextSchool
+      },
+      user: {
+        displayName: auth.displayName || null,
+        organizationName: auth.organizationName || null
+      },
+      calendar,
+      assignments
+    };
+  }
+
   async loginAndFetchData({ email, password, schoolUrlOverride = null, contextSchool = null }) {
     if (!email || !password) {
       throw new Error("Email and password are required.");
@@ -469,7 +517,10 @@ export default class ArborService {
         schoolUrl,
         sessionId: user.sessionId,
         jwtToken: user.jwtToken,
-        userId: user.userId
+        userId: user.userId,
+        contextSchool: this.contextSchool,
+        displayName: user.displayName,
+        organizationName: user.organizationName
       },
       user: {
         displayName: user.displayName,
