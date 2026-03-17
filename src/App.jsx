@@ -28,8 +28,15 @@ export default function App() {
   const [calendar, setCalendar] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [displayName, setDisplayName] = useState("");
+  const [debugLogs, setDebugLogs] = useState([]);
 
-  const service = useMemo(() => new ArborService(), []);
+  const service = useMemo(() => new ArborService({
+    onDebug: (entry) => {
+      const meta = entry.meta ? ` ${JSON.stringify(entry.meta)}` : "";
+      const line = `${entry.timestamp} ${entry.message}${meta}`;
+      setDebugLogs((prev) => [...prev.slice(-24), line]);
+    }
+  }), []);
 
   const syncToWatch = async (calendarItems, assignmentItems) => {
     await CapgoWatch.updateApplicationContext({
@@ -44,6 +51,7 @@ export default function App() {
     try {
       setLoading(true);
       setError("");
+      setDebugLogs([]);
 
       const result = await service.loginAndFetchData({
         email,
@@ -60,8 +68,10 @@ export default function App() {
       setAssignments(cleanAssignments);
 
       await syncToWatch(cleanCalendar, cleanAssignments);
+      setDebugLogs((prev) => [...prev.slice(-24), `${new Date().toISOString()} Watch sync complete`]);
     } catch (syncError) {
       setError(syncError.message || "Unable to login and sync.");
+      setDebugLogs((prev) => [...prev.slice(-24), `${new Date().toISOString()} ERROR ${syncError.message || "Unknown error"}`]);
     } finally {
       setLoading(false);
     }
@@ -97,6 +107,16 @@ export default function App() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h3>Debug Log</h3>
+        {debugLogs.length === 0 ? <p>No logs yet. Tap Login & Sync.</p> : null}
+        {debugLogs.length > 0 ? (
+          <pre style={{ whiteSpace: "pre-wrap", background: "#111", color: "#e5e5e5", padding: 12, borderRadius: 8, fontSize: 12 }}>
+            {debugLogs.join("\n")}
+          </pre>
+        ) : null}
       </section>
     </main>
   );

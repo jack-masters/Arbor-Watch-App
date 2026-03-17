@@ -64,9 +64,26 @@ function findLikelyEvents(node, events = []) {
 export default class ArborService {
   constructor(options = {}) {
     this.contextSchool = options.contextSchool || null;
+    this.onDebug = typeof options.onDebug === "function" ? options.onDebug : null;
+  }
+
+  debug(message, meta = null) {
+    if (meta) {
+      console.log(`[ArborService] ${message}`, meta);
+    } else {
+      console.log(`[ArborService] ${message}`);
+    }
+
+    if (!this.onDebug) return;
+    this.onDebug({
+      timestamp: new Date().toISOString(),
+      message,
+      meta
+    });
   }
 
   async fetchJson(url, { method = "GET", body, headers = {} } = {}) {
+    this.debug(`HTTP ${method} ${url}`);
     const response = await fetch(url, {
       method,
       headers: { ...DEFAULT_HEADERS, ...headers },
@@ -76,8 +93,15 @@ export default class ArborService {
 
     const json = await response.json().catch(() => ({}));
 
+    this.debug(`HTTP ${method} ${url} -> ${response.status}`, {
+      ok: response.ok,
+      success: json?.success,
+      keys: Object.keys(json || {})
+    });
+
     if (!response.ok) {
-      throw new Error(json.error || `Arbor request failed (${response.status})`);
+      const message = json.error || json.message || `Arbor request failed (${response.status})`;
+      throw new Error(`${message} [${method} ${url}]`);
     }
 
     return json;
@@ -92,7 +116,12 @@ export default class ArborService {
   }
 
   async resolveSchoolUrl(email, password, schoolUrlOverride = null) {
-    if (schoolUrlOverride) return schoolUrlOverride;
+    if (schoolUrlOverride) {
+      this.debug("Using provided school URL override", { schoolUrlOverride });
+      return schoolUrlOverride;
+    }
+
+    this.debug("Resolving school URL from Arbor login endpoint");
 
     const searchResponse = await this.fetchJson(`${ARBOR_LOGIN_BASE}/applications/search-by-email`, {
       method: "POST",
@@ -108,10 +137,13 @@ export default class ArborService {
       throw new Error("Unable to resolve school URL from Arbor login endpoint.");
     }
 
+    this.debug("Resolved school URL", { schoolUrl });
+
     return schoolUrl;
   }
 
   async loginToSchool(schoolUrl, email, password) {
+    this.debug("Logging into school", { schoolUrl });
     const response = await this.fetchJson(`${schoolUrl}/auth/login`, {
       method: "POST",
       body: {
@@ -134,10 +166,13 @@ export default class ArborService {
       throw new Error("Arbor session ID missing from login response.");
     }
 
+    this.debug("School login succeeded", { sessionIdPresent: Boolean(sessionId) });
+
     return { sessionId };
   }
 
   async getCurrentUserSettings(schoolUrl, sessionId) {
+    this.debug("Fetching current user settings", { schoolUrl });
     const response = await this.fetchJson(`${schoolUrl}/auth/current-user-settings/format/json`, {
       method: "POST",
       body: { from: "session.initialiseSession" },
@@ -156,6 +191,11 @@ export default class ArborService {
       throw new Error("Arbor user settings are missing userId or jwt token.");
     }
 
+    this.debug("Fetched current user settings", {
+      userId: userData.userId,
+      displayName: userData.display_name || null
+    });
+
     return {
       userId: userData.userId,
       jwtToken: userData.jwt,
@@ -166,6 +206,7 @@ export default class ArborService {
   }
 
   async fetchCalendar({ schoolUrl, userId, sessionId, startDate, endDate }) {
+    this.debug("Fetching calendar", { schoolUrl, userId, startDate, endDate });
     const response = await this.fetchJson(`${schoolUrl}/calendar-entry/list-static/format/json/`, {
       method: "POST",
       body: {
@@ -198,6 +239,8 @@ export default class ArborService {
       const key = `${event.id}-${event.start || ""}-${event.title}`;
       if (!unique.has(key)) unique.set(key, event);
     });
+
+    this.debug("Calendar parsed", { count: unique.size });
 
     return Array.from(unique.values());
   }
@@ -237,6 +280,7 @@ export default class ArborService {
   }
 
   async fetchAssignments({ schoolUrl, jwtToken, sessionId }) {
+    this.debug("Fetching assignments", { schoolUrl });
     const response = await this.fetchJson(`${schoolUrl}/students/home-ui/dashboard`, {
       method: "POST",
       body: {},
@@ -246,7 +290,9 @@ export default class ArborService {
       })
     });
 
-    return this.parseDashboardAssignments(response);
+    const assignments = this.parseDashboardAssignments(response);
+    this.debug("Assignments parsed", { count: assignments.length });
+    return assignments;
   }
 
   async loginAndFetchData({ email, password, schoolUrlOverride = null, contextSchool = null }) {
@@ -254,8 +300,11 @@ export default class ArborService {
       throw new Error("Email and password are required.");
     }
 
+    this.debug("Starting loginAndFetchData");
+
     if (contextSchool) {
       this.contextSchool = contextSchool;
+      this.debug("Using X-Context-School", { contextSchool });
     }
 
     const schoolUrl = await this.resolveSchoolUrl(email, password, schoolUrlOverride);
@@ -283,6 +332,11 @@ export default class ArborService {
         sessionId: user.sessionId
       })
     ]);
+
+    this.debug("loginAndFetchData completed", {
+      calendarCount: calendar.length,
+      assignmentCount: assignments.length
+    });
 
     return {
       auth: {
