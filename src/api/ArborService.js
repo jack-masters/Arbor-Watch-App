@@ -1,3 +1,5 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
+
 const ARBOR_LOGIN_BASE = "https://login.arbor.sc";
 
 const DEFAULT_HEADERS = {
@@ -84,27 +86,70 @@ export default class ArborService {
 
   async fetchJson(url, { method = "GET", body, headers = {} } = {}) {
     this.debug(`HTTP ${method} ${url}`);
-    const response = await fetch(url, {
-      method,
-      headers: { ...DEFAULT_HEADERS, ...headers },
-      body: body ? JSON.stringify(body) : undefined,
-      credentials: "include"
-    });
+    const mergedHeaders = { ...DEFAULT_HEADERS, ...headers };
 
-    const json = await response.json().catch(() => ({}));
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const nativeResponse = await CapacitorHttp.request({
+          url,
+          method,
+          headers: mergedHeaders,
+          data: body || undefined,
+          connectTimeout: 15000,
+          readTimeout: 20000
+        });
 
-    this.debug(`HTTP ${method} ${url} -> ${response.status}`, {
-      ok: response.ok,
-      success: json?.success,
-      keys: Object.keys(json || {})
-    });
+        const json = typeof nativeResponse.data === "object"
+          ? nativeResponse.data
+          : (() => {
+              try {
+                return JSON.parse(nativeResponse.data || "{}");
+              } catch {
+                return {};
+              }
+            })();
 
-    if (!response.ok) {
-      const message = json.error || json.message || `Arbor request failed (${response.status})`;
-      throw new Error(`${message} [${method} ${url}]`);
+        this.debug(`HTTP(native) ${method} ${url} -> ${nativeResponse.status}`, {
+          success: json?.success,
+          keys: Object.keys(json || {})
+        });
+
+        if (nativeResponse.status < 200 || nativeResponse.status >= 300) {
+          const message = json.error || json.message || `Arbor request failed (${nativeResponse.status})`;
+          throw new Error(`${message} [${method} ${url}]`);
+        }
+
+        return json;
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers: mergedHeaders,
+        body: body ? JSON.stringify(body) : undefined,
+        credentials: "include"
+      });
+
+      const json = await response.json().catch(() => ({}));
+
+      this.debug(`HTTP(web) ${method} ${url} -> ${response.status}`, {
+        ok: response.ok,
+        success: json?.success,
+        keys: Object.keys(json || {})
+      });
+
+      if (!response.ok) {
+        const message = json.error || json.message || `Arbor request failed (${response.status})`;
+        throw new Error(`${message} [${method} ${url}]`);
+      }
+
+      return json;
+    } catch (error) {
+      this.debug(`HTTP failure ${method} ${url}`, {
+        errorMessage: error?.message || String(error),
+        platform: Capacitor.getPlatform()
+      });
+      throw error;
     }
-
-    return json;
   }
 
   schoolHeaders(extraHeaders = {}) {
