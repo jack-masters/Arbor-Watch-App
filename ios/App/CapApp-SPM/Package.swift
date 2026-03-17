@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "8.2.0"),
-        .package(name: "CapgoCapacitorWatch", path: "..\..\..\node_modules\@capgo\capacitor-watch")
+        .package(url: "https://github.com/Cap-go/capacitor-watch.git", exact: "8.0.12")
     ],
     targets: [
         .target(
@@ -20,7 +20,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
                 .product(name: "Cordova", package: "capacitor-swift-pm"),
-                .product(name: "CapgoCapacitorWatch", package: "CapgoCapacitorWatch")
+                .product(name: "CapgoCapacitorWatch", package: "capacitor-watch")
             ]
         )
     ]
