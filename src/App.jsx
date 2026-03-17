@@ -78,42 +78,42 @@ export default function App() {
   };
 
   return (
-    <main style={{ maxWidth: 700, margin: "0 auto", padding: 20, fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif" }}>
+    <main className="app-shell">
       <Login onLogin={handleLogin} loading={loading} error={error} />
 
-      {displayName ? <h2 style={{ marginTop: 24 }}>Welcome, {displayName}</h2> : null}
+      {displayName ? <h2 className="welcome-title">Welcome, {displayName}</h2> : null}
 
-      <section>
-        <h3>Upcoming Lessons</h3>
-        {calendar.length === 0 ? <p>No lessons loaded yet.</p> : null}
-        <ul>
+      <section className="panel">
+        <h3 className="panel-title">Upcoming Lessons</h3>
+        {calendar.length === 0 ? <p className="muted">No lessons loaded yet.</p> : null}
+        <ul className="item-list">
           {calendar.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="item-card">
               <strong>{item.title}</strong>
-              {item.start ? <span> - {new Date(item.start).toLocaleString()}</span> : null}
+              {item.start ? <span className="item-meta">{new Date(item.start).toLocaleString()}</span> : null}
             </li>
           ))}
         </ul>
       </section>
 
-      <section>
-        <h3>Assignments</h3>
-        {assignments.length === 0 ? <p>No assignments loaded yet.</p> : null}
-        <ul>
+      <section className="panel">
+        <h3 className="panel-title">Overdue Assignments</h3>
+        {assignments.length === 0 ? <p className="muted">No overdue assignments loaded.</p> : null}
+        <ul className="item-list">
           {assignments.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="item-card">
               <strong>{item.title}</strong>
-              <div>{item.dueDate ? `Due ${new Date(item.dueDate).toLocaleDateString()}` : "No due date"}</div>
+              <div className="item-meta">{item.dueDate ? `Due ${new Date(item.dueDate).toLocaleDateString()}` : "No due date"}</div>
             </li>
           ))}
         </ul>
       </section>
 
-      <section>
-        <h3>Debug Log</h3>
-        {debugLogs.length === 0 ? <p>No logs yet. Tap Login & Sync.</p> : null}
+      <section className="panel">
+        <h3 className="panel-title">Debug Log</h3>
+        {debugLogs.length === 0 ? <p className="muted">No logs yet. Tap Login & Sync.</p> : null}
         {debugLogs.length > 0 ? (
-          <pre style={{ whiteSpace: "pre-wrap", background: "#111", color: "#e5e5e5", padding: 12, borderRadius: 8, fontSize: 12 }}>
+          <pre className="log-box">
             {debugLogs.join("\n")}
           </pre>
         ) : null}

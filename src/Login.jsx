@@ -17,12 +17,13 @@ export default function Login({ onLogin, loading, error }) {
   };
 
   return (
-    <div style={{ maxWidth: 460, margin: "0 auto", padding: 20, fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif" }}>
-      <h1 style={{ marginBottom: 12 }}>Arbor Watch</h1>
-      <p style={{ marginTop: 0, color: "#666" }}>Login and sync your Arbor assignments to Apple Watch.</p>
+    <section className="panel login-panel">
+      <h1 className="app-title">Arbor Watch</h1>
+      <p className="muted">Login and sync your Arbor assignments to Apple Watch.</p>
 
-      <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
+      <form onSubmit={submit} className="form-grid">
         <input
+          className="input"
           type="email"
           placeholder="Email"
           value={email}
@@ -31,6 +32,7 @@ export default function Login({ onLogin, loading, error }) {
         />
 
         <input
+          className="input"
           type="password"
           placeholder="Password"
           value={password}
@@ -39,6 +41,7 @@ export default function Login({ onLogin, loading, error }) {
         />
 
         <input
+          className="input"
           type="url"
           placeholder="School URL override (optional)"
           value={schoolUrl}
@@ -46,18 +49,19 @@ export default function Login({ onLogin, loading, error }) {
         />
 
         <input
+          className="input"
           type="text"
           placeholder="X-Context-School value (optional)"
           value={contextSchool}
           onChange={(event) => setContextSchool(event.target.value)}
         />
 
-        <button type="submit" disabled={loading}>
+        <button className="button" type="submit" disabled={loading}>
           {loading ? "Logging in..." : "Login & Sync"}
         </button>
       </form>
 
-      {error ? <p style={{ color: "#b00020" }}>{error}</p> : null}
-    </div>
+      {error ? <p className="error-text">{error}</p> : null}
+    </section>
   );
 }

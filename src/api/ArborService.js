@@ -294,11 +294,8 @@ export default class ArborService {
     const homeworkContainer = dashboardResponse?.content?.[1]?.content;
     if (!Array.isArray(homeworkContainer)) return [];
 
-    const sections = [
-      homeworkContainer[1],
-      homeworkContainer[2],
-      homeworkContainer[3]
-    ].filter(Boolean);
+    const overdueSection = homeworkContainer[1];
+    const sections = [overdueSection].filter(Boolean);
 
     const assignments = [];
 
@@ -353,6 +350,11 @@ export default class ArborService {
     }
 
     const schoolUrl = await this.resolveSchoolUrl(email, password, schoolUrlOverride);
+    if (!this.contextSchool) {
+      this.contextSchool = schoolUrl;
+      this.debug("Auto-set X-Context-School from school URL", { contextSchool: this.contextSchool });
+    }
+
     const { sessionId } = await this.loginToSchool(schoolUrl, email, password);
     const user = await this.getCurrentUserSettings(schoolUrl, sessionId);
 
